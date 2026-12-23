@@ -49,7 +49,9 @@
     "symfony/phpunit-bridge": "^7.4",
     "phpunit/phpunit": "^11.5 || ^12.1 || ^13.0",
     "phpstan/phpstan": "^2.1",
-    "twig/twig": "^3.32"
+    "twig/twig": "^3.32",
+    "symfony/filesystem": "^6.4 || ^7.4 || ^8.0",
+    "symfony/twig-bundle": "^6.4 || ^7.4 || ^8.0"
   },
   "suggest": {
     "twig/twig": "Required to use the obfuscate/deobfuscate Twig filters"
