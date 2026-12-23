@@ -1,6 +1,6 @@
 <?php
 
-namespace tests\Service;
+namespace Zepekegno\ObfuscateIdBundle\Tests\Service;
 
 use PHPUnit\Framework\TestCase;
 use Random\RandomException;

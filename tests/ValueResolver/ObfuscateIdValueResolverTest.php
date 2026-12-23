@@ -1,6 +1,6 @@
 <?php
 
-namespace tests\ValueResolver;
+namespace Zepekegno\ObfuscateIdBundle\Tests\ValueResolver;
 
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\EntityRepository;

@@ -1,7 +1,14 @@
 {
   "name": "zepekegno/obfuscate-id-bundle",
   "description": "Symfony bundle to securely obfuscate and deobfuscate entity IDs in URLs. Provides attributes and Twig filters to handle obfuscation seamlessly within Symfony applications.",
-  "keywords": ["id", "symfony", "bundle", "zepekegno", "obfuscate", "offusquer"],
+  "keywords": [
+    "id",
+    "symfony",
+    "bundle",
+    "zepekegno",
+    "obfuscate",
+    "offusquer"
+  ],
   "type": "symfony-bundle",
   "license": "MIT",
   "homepage": "https://github.com/zepekegno224/ObfuscateIdBundle",
@@ -12,12 +19,19 @@
   },
   "autoload-dev": {
     "psr-4": {
-      "Zepekegno\\ObfuscateIdBundle\\": "tests/"
+      "Zepekegno\\ObfuscateIdBundle\\Tests\\": "tests/"
     }
   },
   "require": {
     "php": ">=8.2",
-    "symfony/framework-bundle": "^6.0 || ^7.0"
+    "ext-openssl": "*",
+    "symfony/config": "^6.4 || ^7.0",
+    "symfony/dependency-injection": "^6.4 || ^7.0",
+    "symfony/framework-bundle": "^6.4 || ^7.0",
+    "symfony/http-foundation": "^6.4 || ^7.0",
+    "symfony/http-kernel": "^6.4 || ^7.0",
+    "doctrine/doctrine-bundle": "^2.13 || ^3.0",
+    "doctrine/orm": "^2.19 || ^3.0"
   },
   "authors": [
     {
@@ -27,7 +41,7 @@
   ],
   "extra": {
     "branch-alias": {
-      "dev-main": "1.x-dev"
+      "dev-master": "2.x-dev"
     }
   },
   "require-dev": {
@@ -35,7 +49,9 @@
     "symfony/phpunit-bridge": "^7.1",
     "phpunit/phpunit": "^12.1",
     "phpstan/phpstan": "^2.1",
-    "doctrine/orm": "^3.8",
     "twig/twig": "^3.32"
+  },
+  "suggest": {
+    "twig/twig": "Required to use the obfuscate/deobfuscate Twig filters"
   }
 }

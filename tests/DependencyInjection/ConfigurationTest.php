@@ -1,6 +1,6 @@
 <?php
 
-namespace tests\DependencyInjection;
+namespace Zepekegno\ObfuscateIdBundle\Tests\DependencyInjection;
 
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Processor;

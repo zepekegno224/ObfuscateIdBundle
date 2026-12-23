@@ -1,6 +1,6 @@
 <?php
 
-namespace tests\Twig;
+namespace Zepekegno\ObfuscateIdBundle\Tests\Twig;
 
 use PHPUnit\Framework\TestCase;
 use Twig\Environment;
