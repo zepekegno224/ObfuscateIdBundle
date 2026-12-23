@@ -11,9 +11,49 @@ class ObfuscateServiceTest extends TestCase
 
 	private ObfuscateService $obfuscateService;
 
+	private string $storageDir;
+
 	protected function setUp(): void
 	{
-		$this->obfuscateService = new ObfuscateService();
+		$this->storageDir = sys_get_temp_dir() . '/obfuscate-test-' . bin2hex(random_bytes(4));
+		$this->obfuscateService = new ObfuscateService(null, $this->storageDir);
+	}
+
+	protected function tearDown(): void
+	{
+		foreach (glob($this->storageDir . '/*') ?: [] as $file) {
+			unlink($file);
+		}
+		if (is_dir($this->storageDir)) {
+			rmdir($this->storageDir);
+		}
+	}
+
+	public function testKeyAndIvAreStoredInConfiguredDirWithRestrictedPermissions(): void
+	{
+		$this->obfuscateService->obfuscate(1);
+
+		$this->assertSame('0700', substr(sprintf('%o', fileperms($this->storageDir)), -4));
+		foreach (['obfuscate_key.txt', 'obfuscate_iv.bin'] as $file) {
+			$this->assertFileExists($this->storageDir . '/' . $file);
+			$this->assertSame('0600', substr(sprintf('%o', fileperms($this->storageDir . '/' . $file)), -4));
+		}
+	}
+
+	public function testGeneratedKeyPersistsAcrossInstances(): void
+	{
+		$token = $this->obfuscateService->obfuscate(42);
+		$other = new ObfuscateService(null, $this->storageDir);
+
+		$this->assertSame(42, $other->deobfuscate($token));
+	}
+
+	public function testConfiguredKeyDoesNotWriteKeyFile(): void
+	{
+		$service = new ObfuscateService('my-secret', $this->storageDir);
+		$service->obfuscate(1);
+
+		$this->assertFileDoesNotExist($this->storageDir . '/obfuscate_key.txt');
 	}
 
 

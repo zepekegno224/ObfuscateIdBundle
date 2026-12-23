@@ -9,8 +9,43 @@ final class ObfuscateService implements ObfuscateIdInterface
 {
 	private const CIPHER = 'aes-256-cbc';
 
-	public function __construct(private readonly ?string $secretKey = null)
+	/**
+	 * @param string|null $secretKey  Secret used to derive the encryption key. When null, a key is
+	 *                                generated once and persisted in $storageDir.
+	 * @param string|null $storageDir Directory where the generated key/IV are persisted. Defaults to
+	 *                                a directory in the system temp dir (standalone usage only); the
+	 *                                bundle injects "%kernel.project_dir%/var/obfuscate".
+	 */
+	public function __construct(
+		private readonly ?string $secretKey = null,
+		private readonly ?string $storageDir = null,
+	)
 	{
+	}
+
+	/**
+	 * Returns the storage directory, creating it with restrictive permissions (0700) if needed.
+	 */
+	private function getStorageDir(): string
+	{
+		$dir = $this->storageDir ?? sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'obfuscate-id-bundle';
+
+		if (!is_dir($dir) && !mkdir($dir, 0700, true) && !is_dir($dir)) {
+			throw new \RuntimeException(sprintf('Failed to create directory: "%s"', $dir));
+		}
+
+		return $dir;
+	}
+
+	/**
+	 * Writes a file atomically-ish with 0600 permissions.
+	 */
+	private function writeSecretFile(string $path, string $content): void
+	{
+		if (file_put_contents($path, $content, LOCK_EX) === false) {
+			throw new \RuntimeException(sprintf('Failed to write "%s"', $path));
+		}
+		chmod($path, 0600);
 	}
 
 	/**
@@ -20,7 +55,7 @@ final class ObfuscateService implements ObfuscateIdInterface
 	 * @throws RandomException If key generation fails
 	 *
 	 * If no custom key was provided in constructor, this will:
-	 * 1. Check for existing key in var/obfuscate_key.txt
+	 * 1. Check for existing key in the storage directory
 	 * 2. Generate and store a new key if none exists
 	 * 3. Return the hashed key
 	 */
@@ -115,20 +150,17 @@ final class ObfuscateService implements ObfuscateIdInterface
 	 * @throws RandomException If key generation fails
 	 * @throws \RuntimeException If directory creation fails
 	 *
-	 * The key is stored in var/obfuscate_key.txt and persists between requests.
+	 * The key is stored in obfuscate_key.txt inside the storage directory and persists between requests.
 	 */
 	private function loadOrGenerateKey(): string
 	{
-		$keyFile = dirname(__DIR__, 2) . '/var';
+		$keyFile = $this->getStorageDir() . DIRECTORY_SEPARATOR . 'obfuscate_key.txt';
 
-		if (!file_exists($keyFile) && !mkdir($keyFile, 0777) && !is_dir($keyFile)) {
-			throw new \RuntimeException(sprintf('Directory "%s" was not created', $keyFile));
-		}
-		if (file_exists($keyFile . '/obfuscate_key.txt')) {
-			return trim(file_get_contents($keyFile . '/obfuscate_key.txt'));
+		if (is_file($keyFile)) {
+			return trim((string)file_get_contents($keyFile));
 		}
 		$generatedKey = bin2hex(random_bytes(16));
-		file_put_contents($keyFile . '/obfuscate_key.txt', $generatedKey);
+		$this->writeSecretFile($keyFile, $generatedKey);
 		return $generatedKey;
 	}
 
@@ -138,17 +170,11 @@ final class ObfuscateService implements ObfuscateIdInterface
 	 * @return string The IV (16 bytes)
 	 * @throws \RuntimeException|RandomException If directory creation or file writing fails
 	 *
-	 * The IV is stored in var/obfuscate_iv.bin and persists between requests.
+	 * The IV is stored in obfuscate_iv.bin inside the storage directory and persists between requests.
 	 */
 	private function loadOrGenerateIV(): string
 	{
-		$varDir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'var';
-		$ivFile = $varDir . DIRECTORY_SEPARATOR . 'obfuscate_iv.bin';
-
-		// Ensure the directory exists and is writable
-		if (!is_dir($varDir) && !mkdir($varDir, 0777, true) && !is_dir($varDir)) {
-			throw new \RuntimeException(sprintf('Failed to create directory: "%s"', $varDir));
-		}
+		$ivFile = $this->getStorageDir() . DIRECTORY_SEPARATOR . 'obfuscate_iv.bin';
 
 		// Return existing IV if found
 		if (is_file($ivFile) && is_readable($ivFile)) {
@@ -158,9 +184,7 @@ final class ObfuscateService implements ObfuscateIdInterface
 		// Generate a new IV (exact 16 bytes)
 		$generatedIV = random_bytes(16); // No bin2hex()
 
-		if (file_put_contents($ivFile, $generatedIV) === false) {
-			throw new \RuntimeException(sprintf('Failed to write IV to "%s"', $ivFile));
-		}
+		$this->writeSecretFile($ivFile, $generatedIV);
 
 		return $generatedIV;
 	}

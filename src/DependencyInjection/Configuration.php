@@ -13,8 +13,14 @@ class Configuration implements ConfigurationInterface
 
 		$treeBuilder->getRootNode()
 			->children()
-			->scalarNode('obfuscate_secret_key')
-			->defaultNull()
+				->scalarNode('secret_key')
+					->defaultNull()
+					->info('Secret used to derive the encryption key. Defaults to "kernel.secret" when null.')
+				->end()
+				->scalarNode('obfuscate_secret_key')
+					->defaultNull()
+					->setDeprecated('zepekegno/obfuscate-id-bundle', '2.0', 'The "%node%" option is deprecated, use "secret_key" instead.')
+				->end()
 			->end();
 
 		return $treeBuilder;

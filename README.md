@@ -42,9 +42,11 @@ Define the environment variables in `.env`:
 OBFUSCATE_ID_SECRET="your_secret_key"
 ```
 
-If `OBFUSCATE_ID_SECRET` is not defined, the bundle will automatically generate a **persistent default secret key** at installation time. This ensures a consistent encryption key across application restarts and deployments.
+If `secret_key` is not defined, the bundle falls back to your application's `kernel.secret` (`APP_SECRET`), so the key is stable across restarts and deployments.
 
-The persistent IV will also be generated.
+The persistent IV is generated once and stored in `%kernel.project_dir%/var/obfuscate/` (directory `0700`, files `0600`). Keep this directory across deployments (and share it between servers), otherwise previously generated IDs can no longer be decoded.
+
+> The former option name `obfuscate_secret_key` is deprecated: use `secret_key`.
 
 ## Usage
 

@@ -17,7 +17,10 @@ class ObfuscateIdExtension extends Extension
 	{
 		$configuration = new Configuration();
 		$config = $this->processConfiguration($configuration, $configs);
-		$container->setParameter('obfuscate_secret_key', $config['obfuscate_secret_key']);
+		// "obfuscate_secret_key" is the deprecated name of "secret_key".
+		$secretKey = $config['secret_key'] ?? $config['obfuscate_secret_key'] ?? '%kernel.secret%';
+		$container->setParameter('zepekegno_obfuscate.secret_key', $secretKey);
+		$container->setParameter('zepekegno_obfuscate.storage_dir', '%kernel.project_dir%/var/obfuscate');
 		$loader = new XmlFileLoader($container, new FileLocator(__DIR__ . '/../Resources/config'));
 		$loader->load('services.xml');
 	}
