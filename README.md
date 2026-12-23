@@ -5,8 +5,7 @@
 ObfuscateIdBundle is a Symfony extension that enables obfuscation of identifiers in URLs and API responses.
 This new version introduces several improvements, including:
 
-- **Automatic obfuscation of IDs when loading fixtures with Doctrine**
-- **Support for dynamic properties** via the `#[ObfuscateId]` annotation
+- **Opt-in deobfuscation** of controller arguments via the `#[ObfuscateId]` attribute
 - **Improved Twig filters**
 - **Persistent default key generation** when no key is provided
 - **Preserved compatibility with both entity-based and raw ID controller actions**
@@ -77,24 +76,7 @@ Options: `identifierField` (entity field used for the lookup, default `id`), `ro
 
 Supported argument types: `int`, `string` and Doctrine entities. An invalid token, or an entity that does not exist, gives a **404** (or `null` if the argument is nullable).
 
-### 2. **Automatic Obfuscation of IDs in Doctrine**
-
-When an entity is loaded, its ID is automatically obfuscated.
-Add the `#[Obfuscate]` annotation to the relevant property:
-
-```php
-use Zepekegno\ObfuscateIdBundle\Attribute\Obfuscate;
-
-#[ORM\Entity]
-class User
-{
-    #[ORM\Id, ORM\GeneratedValue, ORM\Column(type: 'integer')]
-    #[Obfuscate] // This property will be automatically obfuscated
-    private ?int $id = null;
-}
-```
-
-### 3. **Using Obfuscation in Twig**
+### 2. **Using Obfuscation in Twig**
 
 Use the `obfuscate` filter to mask an identifier in a template:
 
@@ -102,11 +84,7 @@ Use the `obfuscate` filter to mask an identifier in a template:
 <a href="{{ path('user_show', { id: user.id|obfuscate }) }}">View User</a>
 ```
 
-## Doctrine Events
-
-The bundle listens for the following events:
-
-- **postLoad** → Automatically applies obfuscation to loaded entities.
+The `deobfuscate` filter does the reverse and returns `null` when the token is invalid.
 
 ## Development
 

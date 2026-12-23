@@ -23,10 +23,6 @@
             <argument id="doctrine.orm.default_entity_manager" type="service" key="$entityManager"/>
             <tag name="controller.targeted_value_resolver"/>
         </service>
-        <service id="Zepekegno\ObfuscateIdBundle\EventListener\ObfuscateIdListener">
-            <argument type="service" id="Zepekegno\ObfuscateIdBundle\Contract\ObfuscateIdInterface"/>
-            <tag name="doctrine.event_listener" event="postLoad"/>
-        </service>
     </services>
 </container>
 

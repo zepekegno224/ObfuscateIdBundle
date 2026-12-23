@@ -8,7 +8,7 @@ use Twig\TwigFilter;
 final class ObfuscateExtension extends AbstractExtension
 {
 	/**
-	 * Définir les filtres disponibles dans Twig.
+	 * Declares the Twig filters.
 	 */
 	public function getFilters(): array
 	{
