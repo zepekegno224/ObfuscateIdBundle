@@ -9,8 +9,8 @@ use Zepekegno\ObfuscateIdBundle\ValueResolver\ObfuscateIdValueResolver;
 class ObfuscateId extends ValueResolver
 {
 	public function __construct(
-		public ?string                     $identifierField = 'id',
-		public ?string                     $routeParam = 'id',
+		public ?string $identifierField = 'id',
+		public ?string $routeParam = null,
 		public ?string $entity = null,
 	)
 	{

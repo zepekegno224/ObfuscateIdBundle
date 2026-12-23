@@ -21,7 +21,7 @@
         <service id="Zepekegno\ObfuscateIdBundle\ValueResolver\ObfuscateIdValueResolver">
             <argument key="$obfuscate" type="service" id="Zepekegno\ObfuscateIdBundle\Contract\ObfuscateIdInterface"/>
             <argument id="doctrine.orm.default_entity_manager" type="service" key="$entityManager"/>
-            <tag priority="500">controller.argument_value_resolver</tag>
+            <tag name="controller.targeted_value_resolver"/>
         </service>
         <service id="Zepekegno\ObfuscateIdBundle\EventListener\ObfuscateIdListener">
             <argument type="service" id="Zepekegno\ObfuscateIdBundle\Contract\ObfuscateIdInterface"/>

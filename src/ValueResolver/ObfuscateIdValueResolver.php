@@ -6,100 +6,89 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Controller\ValueResolverInterface;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Zepekegno\ObfuscateIdBundle\Contract\ObfuscateIdInterface;
 use Zepekegno\ObfuscateIdBundle\ValueResolver\Attribute\ObfuscateId;
 
 /**
- * Resolves controller parameters containing obfuscated IDs.
+ * Resolves controller arguments marked with #[ObfuscateId].
  *
- * This method analyzes request parameters and attributes to:
- * 1. Detect obfuscated values
- * 2. Deobfuscate them
- * 3. Convert to entities or primitive values based on expected type
+ * Only arguments carrying the attribute are handled (the resolver is registered as a
+ * targeted value resolver). The obfuscated route parameter is deobfuscated and converted
+ * according to the argument type:
+ * - int / ?int  : the real identifier
+ * - string      : the real identifier as a string
+ * - class name  : the entity found by $identifierField (default "id")
  *
- * @param Request $request The current HTTP request
- * @param ArgumentMetadata $argument The metadata of the parameter to resolve
- * @return iterable The resolved value (entity or ID) or an empty array if not resolved
- */
-/**
- * Value resolver for obfuscated identifiers in Symfony requests.
- *
- * This class is responsible for:
- * - Automatic resolution of obfuscated IDs in route parameters
- * - Converting deobfuscated IDs into entities or primitive values
- * - Supporting custom attributes for behavior configuration
+ * An invalid token, or an entity that cannot be found, results in a 404 (or null when
+ * the argument is nullable).
  */
 final readonly class ObfuscateIdValueResolver implements ValueResolverInterface
 {
-	/**
-	 * @param ObfuscateIdInterface $obfuscate Obfuscation service for decrypting IDs
-	 * @param EntityManagerInterface $entityManager Doctrine entity manager for hydration
-	 */
 	public function __construct(
-		private readonly ObfuscateIdInterface   $obfuscate,
-		private readonly EntityManagerInterface $entityManager
+		private ObfuscateIdInterface   $obfuscate,
+		private EntityManagerInterface $entityManager,
 	)
 	{
 	}
 
 	public function resolve(Request $request, ArgumentMetadata $argument): iterable
 	{
-
+		/** @var ObfuscateId|null $attribute */
 		$attribute = $argument->getAttributes(ObfuscateId::class, ArgumentMetadata::IS_INSTANCEOF)[0] ?? null;
-		$routeParam = $request->attributes->get($argument->getName()) ? $argument->getName() : $attribute?->routeParam ?? 'id';
-		$argumentType = $argument->getType();
-
-		// Ensure the request contains a valid parameter
-		$obfuscatedValue = $request->attributes->get($routeParam);
-
-		if (!$obfuscatedValue) {
+		if ($attribute === null) {
 			return [];
 		}
 
-		if (!$this->obfuscate->isObfuscated($obfuscatedValue)) {
+		$routeParam = $attribute->routeParam
+			?? ($request->attributes->has($argument->getName()) ? $argument->getName() : 'id');
+
+		if (!$request->attributes->has($routeParam)) {
 			return [];
 		}
 
-		$deobfuscatedId = $this->obfuscate->deobfuscate($obfuscatedValue);
+		$token = $request->attributes->get($routeParam);
+		$id = is_string($token) ? $this->obfuscate->deobfuscate($token) : null;
 
-		// Case 1: The controller expects an integer ID
-		if ($argumentType === 'int') {
-			return [(int)$deobfuscatedId];
+		if ($id === null) {
+			return $this->notFound($argument, sprintf('Invalid identifier for "%s".', $routeParam));
 		}
 
-		// Case 2: The controller expects an entity, with or without the #[ObfuscateId] attribute
-		$entityClass = $attribute?->entity ?? $argumentType;
+		$type = $argument->getType();
 
-		if ($attribute instanceof ObfuscateId) {
-			return $this->deObfuscateAndHydrateEntity($deobfuscatedId, $attribute->entity ?? $entityClass, $attribute->identifierField);
+		if ($type === 'int') {
+			return [$id];
 		}
 
-		if (class_exists($entityClass)) {
-			return $this->deObfuscateAndHydrateEntity($deobfuscatedId, $entityClass, $routeParam);
+		if ($type === 'string') {
+			return [(string)$id];
 		}
 
-		return [];
-	}
-
-
-	/**
-	 * Hydrates an entity from a deobfuscated ID.
-	 *
-	 * @param string $deobfuscatedId The deobfuscated ID
-	 * @param string $entityClass The entity class to hydrate
-	 * @param string $identifierField The identifier field name (defaults to 'id')
-	 * @return array An array containing the hydrated entity or empty if not found
-	 */
-	private function deObfuscateAndHydrateEntity(string $deobfuscatedId, string $entityClass, string $identifierField = 'id'): array
-	{
-
-		$repository = $this->entityManager->getRepository($entityClass);
-		$entity = $repository->findOneBy([$identifierField => $deobfuscatedId]);
-
-		if (!$entity) {
+		$entityClass = $attribute->entity ?? $type;
+		if ($entityClass === null || !class_exists($entityClass)) {
 			return [];
+		}
+
+		$entity = $this->entityManager
+			->getRepository($entityClass)
+			->findOneBy([$attribute->identifierField ?? 'id' => $id]);
+
+		if ($entity === null) {
+			return $this->notFound($argument, sprintf('"%s" object not found.', $entityClass));
 		}
 
 		return [$entity];
+	}
+
+	/**
+	 * @return iterable<null>
+	 */
+	private function notFound(ArgumentMetadata $argument, string $message): iterable
+	{
+		if ($argument->isNullable()) {
+			return [null];
+		}
+
+		throw new NotFoundHttpException($message);
 	}
 }

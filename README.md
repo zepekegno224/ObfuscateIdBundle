@@ -54,40 +54,28 @@ Tokens are authenticated (AES-256-CTR + HMAC-SHA256, keys derived with HKDF): th
 
 ### 1. **Obfuscation in Controllers**
 
-Obfuscation is now automatic, meaning you no longer need to manually annotate route parameters. The bundle will automatically deobfuscate IDs in controller actions:
+Deobfuscation is **opt-in**: only arguments marked with `#[ObfuscateId]` are resolved. Other arguments are never touched.
 
 ```php
-use Symfony\Component\Routing\Annotation\Route;
-use Symfony\Component\HttpFoundation\Response;
-
-#[Route('/user/{id}', name: 'user_show')]
-public function show(int $id): Response
-{
-    return new Response("Deobfuscated ID: " . $id);
-}
-```
-
-For entity-based routes, it automatically resolves the entity:
-
-```php
-#[Route('/user/{id}', name: 'user_show')]
-public function show(User $user): Response
-{
-    return new Response("User: " . $user->getId());
-}
-```
-
-You may also use the annotation explicitly to control deobfuscation:
-
-```php
+use Symfony\Component\Routing\Attribute\Route;
 use Zepekegno\ObfuscateIdBundle\ValueResolver\Attribute\ObfuscateId;
 
 #[Route('/user/{id}', name: 'user_show')]
-public function show(#[ObfuscateId(entity: User::class)] User $user): Response
+public function show(#[ObfuscateId] int $id): Response
 {
-    return new Response("User: " . $user->getId());
+    // $id is the real identifier
+}
+
+#[Route('/user/{id}', name: 'user_edit')]
+public function edit(#[ObfuscateId] User $user): Response
+{
+    // $user is loaded by its "id" field
 }
 ```
+
+Options: `identifierField` (entity field used for the lookup, default `id`), `routeParam` (route parameter holding the token, default: the argument name if it is a route parameter, otherwise `id`) and `entity` (entity class when the type-hint differs).
+
+Supported argument types: `int`, `string` and Doctrine entities. An invalid token, or an entity that does not exist, gives a **404** (or `null` if the argument is nullable).
 
 ### 2. **Automatic Obfuscation of IDs in Doctrine**
 
