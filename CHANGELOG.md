@@ -10,17 +10,19 @@
 - `#[ObfuscateId]` is now required: the value resolver no longer processes arguments without it.
 - The Doctrine `postLoad` listener and the `#[Obfuscate]` attribute are removed.
 - Key/IV files are no longer written inside the bundle directory; the IV file is gone.
-- Requires Symfony 6.4+/7.x, DoctrineBundle and `ext-openssl`.
+- Requires Symfony 6.4, 7.4 or 8.x, DoctrineBundle and `ext-openssl`.
 
 ### Added
 
+- Symfony 8 support (tested on 6.4, 7.4 and 8.2) and PHP 8.2 to 8.6 in the CI matrix.
 - `secret_key` option (falls back to `kernel.secret`).
 - 404 (`NotFoundHttpException`) on invalid tokens or unknown entities; `null` for nullable arguments.
 - Support for `int`, `string` and entity arguments in the resolver.
-- PHPStan (level 6), wider test suite and a CI matrix (PHP 8.2-8.4, Symfony 6.4/7).
+- PHPStan (level 6), wider test suite and a CI matrix (PHP 8.2-8.6, Symfony 6.4/7.4/8).
 
 ### Changed
 
+- Service definitions moved from XML to PHP (`Resources/config/services.php`), as Symfony 8 removed the XML loaders.
 - `obfuscate_secret_key` is deprecated in favour of `secret_key`.
 - A generated key, when needed, is stored in `%kernel.project_dir%/var/obfuscate/` (`0700`/`0600`).
 - `ObfuscateRuntime::deobfuscate()` returns `?int`.

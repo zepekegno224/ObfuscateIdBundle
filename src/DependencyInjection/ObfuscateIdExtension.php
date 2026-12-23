@@ -6,7 +6,7 @@ use Exception;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
-use Symfony\Component\DependencyInjection\Loader\XmlFileLoader;
+use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 
 class ObfuscateIdExtension extends Extension
 {
@@ -21,7 +21,7 @@ class ObfuscateIdExtension extends Extension
 		$secretKey = $config['secret_key'] ?? $config['obfuscate_secret_key'] ?? '%kernel.secret%';
 		$container->setParameter('zepekegno_obfuscate.secret_key', $secretKey);
 		$container->setParameter('zepekegno_obfuscate.storage_dir', '%kernel.project_dir%/var/obfuscate');
-		$loader = new XmlFileLoader($container, new FileLocator(__DIR__ . '/../Resources/config'));
-		$loader->load('services.xml');
+		$loader = new PhpFileLoader($container, new FileLocator(__DIR__ . '/../Resources/config'));
+		$loader->load('services.php');
 	}
 }

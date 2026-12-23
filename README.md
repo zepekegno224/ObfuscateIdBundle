@@ -16,7 +16,7 @@ Upgrading from 1.x? See [UPGRADE-2.0.md](UPGRADE-2.0.md).
 ## Requirements
 
 - PHP 8.2+ with `ext-openssl`
-- Symfony 6.4 or 7.x
+- Symfony 6.4, 7.4 or 8.x (Symfony 8 requires PHP 8.4+)
 - Doctrine ORM and DoctrineBundle
 - Twig (optional, for the filters)
 

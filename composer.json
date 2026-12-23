@@ -25,11 +25,11 @@
   "require": {
     "php": ">=8.2",
     "ext-openssl": "*",
-    "symfony/config": "^6.4 || ^7.0",
-    "symfony/dependency-injection": "^6.4 || ^7.0",
-    "symfony/framework-bundle": "^6.4 || ^7.0",
-    "symfony/http-foundation": "^6.4 || ^7.0",
-    "symfony/http-kernel": "^6.4 || ^7.0",
+    "symfony/config": "^6.4 || ^7.4 || ^8.0",
+    "symfony/dependency-injection": "^6.4 || ^7.4 || ^8.0",
+    "symfony/framework-bundle": "^6.4 || ^7.4 || ^8.0",
+    "symfony/http-foundation": "^6.4 || ^7.4 || ^8.0",
+    "symfony/http-kernel": "^6.4 || ^7.4 || ^8.0",
     "doctrine/doctrine-bundle": "^2.13 || ^3.0",
     "doctrine/orm": "^2.19 || ^3.0"
   },
@@ -46,8 +46,8 @@
   },
   "require-dev": {
     "roave/security-advisories": "dev-latest",
-    "symfony/phpunit-bridge": "^7.1",
-    "phpunit/phpunit": "^11.5 || ^12.1",
+    "symfony/phpunit-bridge": "^7.4",
+    "phpunit/phpunit": "^11.5 || ^12.1 || ^13.0",
     "phpstan/phpstan": "^2.1",
     "twig/twig": "^3.32"
   },
