@@ -7,12 +7,14 @@ use Zepekegno\ObfuscateIdBundle\Contract\ObfuscateIdInterface;
 
 final class ObfuscateService implements ObfuscateIdInterface
 {
-	private const CIPHER = 'aes-256-cbc';
+	private const CIPHER = 'aes-256-ctr';
+	private const TAG_LENGTH = 16;
+	private const PAYLOAD_LENGTH = 8;
 
 	/**
 	 * @param string|null $secretKey  Secret used to derive the encryption key. When null, a key is
 	 *                                generated once and persisted in $storageDir.
-	 * @param string|null $storageDir Directory where the generated key/IV are persisted. Defaults to
+	 * @param string|null $storageDir Directory where the generated key is persisted. Defaults to
 	 *                                a directory in the system temp dir (standalone usage only); the
 	 *                                bundle injects "%kernel.project_dir%/var/obfuscate".
 	 */
@@ -38,7 +40,7 @@ final class ObfuscateService implements ObfuscateIdInterface
 	}
 
 	/**
-	 * Writes a file atomically-ish with 0600 permissions.
+	 * Writes a file with 0600 permissions.
 	 */
 	private function writeSecretFile(string $path, string $content): void
 	{
@@ -67,41 +69,41 @@ final class ObfuscateService implements ObfuscateIdInterface
 
 
 	/**
-	 * Obfuscates a numeric ID into an encrypted hexadecimal string.
+	 * Obfuscates a non-negative integer ID into an authenticated hexadecimal token.
 	 *
-	 * @param int $value The numeric ID to obfuscate
-	 * @return string Hexadecimal representation of the encrypted ID
-	 * @throws RandomException If IV generation fails
+	 * Token layout (24 bytes, 48 hex chars): tag (16 bytes) || ciphertext (8 bytes).
+	 * - tag        = HMAC-SHA256(macKey, id) truncated to 16 bytes; it doubles as the
+	 *                (synthetic) IV and as the authentication tag (SIV-like construction).
+	 * - ciphertext = AES-256-CTR(encKey, iv = tag, id as 64-bit big-endian).
+	 *
+	 * The output is deterministic (same ID => same token, stable URLs) but cannot be
+	 * forged or tampered with without the secret.
+	 *
+	 * @throws \InvalidArgumentException If the ID is negative
 	 * @throws \RuntimeException If encryption fails
-	 *
-	 * The encryption process:
-	 * 1. Generates or loads an initialization vector (IV)
-	 * 2. Encrypts the ID using AES-256-CBC
-	 * 3. Returns the result as a hexadecimal string
 	 */
 	public function obfuscate(int $value): string
 	{
-		$iv = $this->loadOrGenerateIV();
-		$encrypted = openssl_encrypt((string)$value, self::CIPHER, $this->getSecretKey(), 0, $iv);
-		if ($encrypted === false) {
+		if ($value < 0) {
+			throw new \InvalidArgumentException('Only non-negative IDs can be obfuscated.');
+		}
+
+		[$encKey, $macKey] = $this->deriveKeys();
+		$plain = pack('J', $value);
+		$tag = $this->computeTag($macKey, $plain);
+		$cipher = openssl_encrypt($plain, self::CIPHER, $encKey, OPENSSL_RAW_DATA, $tag);
+		if ($cipher === false) {
 			throw new \RuntimeException('Failed to encrypt the ID.');
 		}
 
-		return bin2hex($encrypted);
+		return bin2hex($tag . $cipher);
 	}
 
 	/**
-	 * Deobfuscates an encrypted hexadecimal string back to the original numeric ID.
+	 * Deobfuscates a token back to the original ID.
 	 *
-	 * @param string $value The hexadecimal string to deobfuscate
-	 * @return int|null The original numeric ID, or null if:
-	 *                  - The input is not a valid obfuscated string
-	 *                  - Decryption fails
-	 *
-	 * The decryption process attempts two methods:
-	 * 1. Standard decryption with current IV
-	 * 2. Legacy decryption (for values encrypted with older versions)
-	 * @throws RandomException
+	 * @return int|null The original ID, or null if the token is malformed, altered,
+	 *                  or was produced with another secret.
 	 */
 	public function deobfuscate(string $value): ?int
 	{
@@ -109,38 +111,50 @@ final class ObfuscateService implements ObfuscateIdInterface
 			return null;
 		}
 
-		$encryptedData = hex2bin($value);
-		$iv = $this->loadOrGenerateIV();
-		$decrypted = openssl_decrypt($encryptedData, self::CIPHER, $this->getSecretKey(), 0, $iv);
-		if ($decrypted !== false) {
-			return (int)$decrypted;
+		$raw = hex2bin($value);
+		$tag = substr($raw, 0, self::TAG_LENGTH);
+		$cipher = substr($raw, self::TAG_LENGTH);
+
+		[$encKey, $macKey] = $this->deriveKeys();
+		$plain = openssl_decrypt($cipher, self::CIPHER, $encKey, OPENSSL_RAW_DATA, $tag);
+		if ($plain === false || strlen($plain) !== self::PAYLOAD_LENGTH) {
+			return null;
 		}
 
-		$ivLength = openssl_cipher_iv_length(self::CIPHER);
-		$iv = substr($encryptedData, 0, $ivLength);
-		$encryptedPayload = substr($encryptedData, $ivLength);
-		$key = $this->secretKey ?? $this->loadOrGenerateKey();
-		$decryptedOld = openssl_decrypt($encryptedPayload, self::CIPHER, $key, 0, $iv);
-		if ($decryptedOld !== false) {
-			return (int)$decryptedOld;
+		if (!hash_equals($this->computeTag($macKey, $plain), $tag)) {
+			return null;
 		}
-		return null;
+
+		$id = unpack('J', $plain)[1];
+
+		return $id >= 0 ? $id : null;
 	}
 
 	/**
-	 * Checks if a string is a valid obfuscated ID.
-	 *
-	 * @param string $value The string to validate
-	 * @return bool True if the string is a valid hexadecimal representation
-	 *              of encrypted data, false otherwise
+	 * Checks that a string has the exact shape of a token (hexadecimal, fixed length).
+	 * It does not verify authenticity: use deobfuscate() for that.
 	 */
 	public function isObfuscated(string $value): bool
 	{
-		if (!ctype_xdigit($value) || strlen($value) % 2 !== 0) {
-			return false;
-		}
-		$data = hex2bin($value);
-		return $data !== false;
+		return strlen($value) === (self::TAG_LENGTH + self::PAYLOAD_LENGTH) * 2 && ctype_xdigit($value);
+	}
+
+	/**
+	 * @return array{0: string, 1: string} [encryption key, MAC key], 32 bytes each
+	 */
+	private function deriveKeys(): array
+	{
+		$master = $this->getSecretKey();
+
+		return [
+			hash_hkdf('sha256', $master, 32, 'obfuscate-id/enc'),
+			hash_hkdf('sha256', $master, 32, 'obfuscate-id/mac'),
+		];
+	}
+
+	private function computeTag(string $macKey, string $plain): string
+	{
+		return substr(hash_hmac('sha256', $plain, $macKey, true), 0, self::TAG_LENGTH);
 	}
 
 	/**
@@ -163,31 +177,4 @@ final class ObfuscateService implements ObfuscateIdInterface
 		$this->writeSecretFile($keyFile, $generatedKey);
 		return $generatedKey;
 	}
-
-	/**
-	 * Loads or generates an initialization vector (IV) for encryption.
-	 *
-	 * @return string The IV (16 bytes)
-	 * @throws \RuntimeException|RandomException If directory creation or file writing fails
-	 *
-	 * The IV is stored in obfuscate_iv.bin inside the storage directory and persists between requests.
-	 */
-	private function loadOrGenerateIV(): string
-	{
-		$ivFile = $this->getStorageDir() . DIRECTORY_SEPARATOR . 'obfuscate_iv.bin';
-
-		// Return existing IV if found
-		if (is_file($ivFile) && is_readable($ivFile)) {
-			return file_get_contents($ivFile) ?: '';
-		}
-
-		// Generate a new IV (exact 16 bytes)
-		$generatedIV = random_bytes(16); // No bin2hex()
-
-		$this->writeSecretFile($ivFile, $generatedIV);
-
-		return $generatedIV;
-	}
-
-
 }
