@@ -47,7 +47,7 @@
   "require-dev": {
     "roave/security-advisories": "dev-latest",
     "symfony/phpunit-bridge": "^7.1",
-    "phpunit/phpunit": "^12.1",
+    "phpunit/phpunit": "^11.5 || ^12.1",
     "phpstan/phpstan": "^2.1",
     "twig/twig": "^3.32"
   },

@@ -27,13 +27,14 @@ class ObfuscateIdValueResolverTest extends TestCase
 
 	private function resolver(?object $entity = null, ?array $expectedCriteria = null): ObfuscateIdValueResolver
 	{
-		$repo = $this->createMock(EntityRepository::class);
 		if ($expectedCriteria !== null) {
+			$repo = $this->createMock(EntityRepository::class);
 			$repo->expects($this->once())->method('findOneBy')->with($expectedCriteria)->willReturn($entity);
 		} else {
+			$repo = $this->createStub(EntityRepository::class);
 			$repo->method('findOneBy')->willReturn($entity);
 		}
-		$em = $this->createMock(EntityManagerInterface::class);
+		$em = $this->createStub(EntityManagerInterface::class);
 		$em->method('getRepository')->willReturn($repo);
 
 		return new ObfuscateIdValueResolver($this->service, $em);

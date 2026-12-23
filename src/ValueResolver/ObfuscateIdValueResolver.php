@@ -32,6 +32,9 @@ final readonly class ObfuscateIdValueResolver implements ValueResolverInterface
 	{
 	}
 
+	/**
+	 * @return iterable<int, mixed>
+	 */
 	public function resolve(Request $request, ArgumentMetadata $argument): iterable
 	{
 		/** @var ObfuscateId|null $attribute */
