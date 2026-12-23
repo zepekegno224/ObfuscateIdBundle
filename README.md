@@ -103,10 +103,12 @@ The `deobfuscate` filter does the reverse and returns `null` when the token is i
 ## Development
 
 ```sh
-composer install
+composer update
 vendor/bin/phpunit
 vendor/bin/phpstan analyse
 ```
+
+`composer.lock` is intentionally not versioned (this is a library, and CI tests several PHP/Symfony combinations), so use `composer update` rather than `composer install`.
 
 ## Contributing
 
