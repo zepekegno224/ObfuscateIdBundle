@@ -1,0 +1,7 @@
+parameters:
+	level: 6
+	paths:
+		- src
+	# The bundle supports several Symfony majors whose PHPDoc types differ
+	# (e.g. TreeBuilder::getRootNode()): do not treat PHPDoc types as certain.
+	treatPhpDocTypesAsCertain: false

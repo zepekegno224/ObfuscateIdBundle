@@ -12,7 +12,7 @@ final readonly class ObfuscateRuntime implements RuntimeExtensionInterface
 	}
 
 	/**
-	 * Méthode associée au filtre "offusquer".
+	 * Filter "obfuscate": turns an identifier into an obfuscated token.
 	 */
 	public function obfuscate(int $value): string
 	{
@@ -20,9 +20,9 @@ final readonly class ObfuscateRuntime implements RuntimeExtensionInterface
 	}
 
 	/**
-	 * Méthode associée au filtre "offusquer".
+	 * Filter "deobfuscate": turns a token back into the identifier, or null if the token is invalid.
 	 */
-	public function deobfuscate(string $value): int
+	public function deobfuscate(string $value): ?int
 	{
 		return $this->obfuscateService->deobfuscate($value);
 	}

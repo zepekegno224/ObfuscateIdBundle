@@ -2,14 +2,23 @@
 [![Latest Stable Version](http://poser.pugx.org/zepekegno/obfuscate-id-bundle/v)](https://packagist.org/packages/zepekegno/obfuscate-id-bundle) [![Total Downloads](http://poser.pugx.org/zepekegno/obfuscate-id-bundle/downloads)](https://packagist.org/packages/zepekegno/obfuscate-id-bundle) [![License](http://poser.pugx.org/zepekegno/obfuscate-id-bundle/license)](https://packagist.org/packages/zepekegno/obfuscate-id-bundle) [![PHP Version Require](http://poser.pugx.org/zepekegno/obfuscate-id-bundle/require/php)](https://packagist.org/packages/zepekegno/obfuscate-id-bundle)
 ## Introduction
 
-ObfuscateIdBundle is a Symfony extension that enables obfuscation of identifiers in URLs and API responses.
-This new version introduces several improvements, including:
+ObfuscateIdBundle is a Symfony bundle that hides database identifiers in URLs and templates by replacing them with opaque, tamper-proof tokens.
 
-- **Automatic obfuscation of IDs when loading fixtures with Doctrine**
-- **Support for dynamic properties** via the `#[ObfuscateId]` annotation
-- **Improved Twig filters**
-- **Persistent default key generation** when no key is provided
-- **Preserved compatibility with both entity-based and raw ID controller actions**
+Highlights of version 2.0:
+
+- **Authenticated tokens** (AES-256-CTR + HMAC-SHA256): deterministic, 48 hexadecimal characters, any altered token is rejected
+- **Opt-in deobfuscation** of controller arguments via the `#[ObfuscateId]` attribute (`int`, `string` or Doctrine entity), with a 404 on invalid tokens
+- **Twig filters** `obfuscate` and `deobfuscate`
+- **Safe key handling**: `secret_key` option, falling back to `kernel.secret`
+
+Upgrading from 1.x? See [UPGRADE-2.0.md](UPGRADE-2.0.md).
+
+## Requirements
+
+- PHP 8.2+ with `ext-openssl`
+- Symfony 6.4, 7.4 or 8.x (Symfony 8 requires PHP 8.4+)
+- Doctrine ORM and DoctrineBundle
+- Twig (optional, for the filters)
 
 ## Installation
 
@@ -42,67 +51,40 @@ Define the environment variables in `.env`:
 OBFUSCATE_ID_SECRET="your_secret_key"
 ```
 
-If `OBFUSCATE_ID_SECRET` is not defined, the bundle will automatically generate a **persistent default secret key** at installation time. This ensures a consistent encryption key across application restarts and deployments.
+If `secret_key` is not defined, the bundle falls back to your application's `kernel.secret` (`APP_SECRET`), so the key is stable across restarts and deployments.
 
-The persistent IV will also be generated.
+Tokens are authenticated (AES-256-CTR + HMAC-SHA256, keys derived with HKDF): they are deterministic, 48 hexadecimal characters long, and any altered token is rejected. Only non-negative integer IDs are supported. No IV file is needed any more. If the service is used without any secret, a generated key is stored in `var/obfuscate/` (directory `0700`, file `0600`); keep it across deployments.
+
+> The former option name `obfuscate_secret_key` is deprecated: use `secret_key`.
 
 ## Usage
 
 ### 1. **Obfuscation in Controllers**
 
-Obfuscation is now automatic, meaning you no longer need to manually annotate route parameters. The bundle will automatically deobfuscate IDs in controller actions:
+Deobfuscation is **opt-in**: only arguments marked with `#[ObfuscateId]` are resolved. Other arguments are never touched.
 
 ```php
-use Symfony\Component\Routing\Annotation\Route;
-use Symfony\Component\HttpFoundation\Response;
-
-#[Route('/user/{id}', name: 'user_show')]
-public function show(int $id): Response
-{
-    return new Response("Deobfuscated ID: " . $id);
-}
-```
-
-For entity-based routes, it automatically resolves the entity:
-
-```php
-#[Route('/user/{id}', name: 'user_show')]
-public function show(User $user): Response
-{
-    return new Response("User: " . $user->getId());
-}
-```
-
-You may also use the annotation explicitly to control deobfuscation:
-
-```php
+use Symfony\Component\Routing\Attribute\Route;
 use Zepekegno\ObfuscateIdBundle\ValueResolver\Attribute\ObfuscateId;
 
 #[Route('/user/{id}', name: 'user_show')]
-public function show(#[ObfuscateId(entity: User::class)] User $user): Response
+public function show(#[ObfuscateId] int $id): Response
 {
-    return new Response("User: " . $user->getId());
+    // $id is the real identifier
+}
+
+#[Route('/user/{id}', name: 'user_edit')]
+public function edit(#[ObfuscateId] User $user): Response
+{
+    // $user is loaded by its "id" field
 }
 ```
 
-### 2. **Automatic Obfuscation of IDs in Doctrine**
+Options: `identifierField` (entity field used for the lookup, default `id`), `routeParam` (route parameter holding the token, default: the argument name if it is a route parameter, otherwise `id`) and `entity` (entity class when the type-hint differs).
 
-When an entity is loaded, its ID is automatically obfuscated.
-Add the `#[Obfuscate]` annotation to the relevant property:
+Supported argument types: `int`, `string` and Doctrine entities. An invalid token, or an entity that does not exist, gives a **404** (or `null` if the argument is nullable).
 
-```php
-use Zepekegno\ObfuscateIdBundle\Attribute\Obfuscate;
-
-#[ORM\Entity]
-class User
-{
-    #[ORM\Id, ORM\GeneratedValue, ORM\Column(type: 'integer')]
-    #[Obfuscate] // This property will be automatically obfuscated
-    private ?int $id = null;
-}
-```
-
-### 3. **Using Obfuscation in Twig**
+### 2. **Using Obfuscation in Twig**
 
 Use the `obfuscate` filter to mask an identifier in a template:
 
@@ -110,17 +92,24 @@ Use the `obfuscate` filter to mask an identifier in a template:
 <a href="{{ path('user_show', { id: user.id|obfuscate }) }}">View User</a>
 ```
 
-## Doctrine Events
+The `deobfuscate` filter does the reverse and returns `null` when the token is invalid.
 
-The bundle listens for the following events:
+## Security notes
 
-- **postLoad** → Automatically applies obfuscation to loaded entities.
+- Obfuscation hides identifiers, it does not replace access control: always check permissions on the resolved object.
+- Tokens are deterministic: the same ID always gives the same token (stable URLs), which also means equal tokens reveal equal IDs.
+- Keep `secret_key` (or `APP_SECRET`) stable and private. Changing it invalidates every token already published.
 
 ## Development
 
-Install dependencies:
-
+```sh
+composer update
+vendor/bin/phpunit
+vendor/bin/phpstan analyse
 ```
+
+`composer.lock` is intentionally not versioned (this is a library, and CI tests several PHP/Symfony combinations), so use `composer update` rather than `composer install`.
+
 ## Contributing
 
 1. Fork the repository
